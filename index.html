@@ -4,98 +4,64 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Binary Donut</title>
-<meta name="claude:search" content="A retro 8-bit arcade shooter starring a customisable 3D donut made of binary digits. Fight waves of red zero enemies across levels with bosses, grab timed weapons, and watch the donut gain tougher gear. Play with WASD or arrows and the mouse.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap">
+<meta name="claude:search" content="An arcade shooter where you fly a spinning 3D donut made of 0s and 1s, fire little donuts at red 0s, lean for curveballs, dash, and fight big bosses. Play with WASD or arrows and the mouse; a downloaded copy can also use a laptop's tilt sensor if it has one.">
 <style>
-html,body{margin:0;height:100%;background:#030805;overflow:hidden;color:#cfffe0;font-family:'Press Start 2P',ui-monospace,monospace}
-#c{display:block;width:100vw;height:100vh;height:100dvh;touch-action:none;cursor:crosshair}
-#hud{position:fixed;top:10px;left:8px;right:8px;text-align:center;font-size:10px;line-height:1.8;pointer-events:none;white-space:pre-line;text-shadow:2px 2px 0 #000}
-#menu{position:fixed;inset:0;display:flex;overflow:auto;background:rgba(3,8,5,.86)}
+html,body{margin:0;height:100%;background:#030805;overflow:hidden;color:#7dffa8;font-family:ui-monospace,Menlo,Consolas,monospace}
+canvas{display:block;width:100vw;height:100vh;height:100dvh;touch-action:none}
+#hud{position:fixed;top:12px;left:0;right:0;display:flex;justify-content:center;gap:22px;font-size:15px;pointer-events:none}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:20px;background:rgba(3,8,5,.82)}
 #menu[hidden]{display:none}
-.box{margin:auto;padding:16px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px}
-h1{margin:0;font-size:24px;line-height:1.5;text-shadow:3px 3px 0 #ff2bd6,-3px -3px 0 #2be4ff}
-p{margin:0;max-width:52em;font-size:9px;line-height:1.9;opacity:.85}
-button{font:inherit;font-size:9px;color:#cfffe0;background:#0b1c12;border:2px solid #2c7a4b;padding:8px 10px;cursor:pointer}
-#go{font-size:14px;color:#030805;background:#7dffa8;border:0;padding:12px 28px;box-shadow:4px 4px 0 #ff2bd6}
-.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
-body::after{content:"";position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(transparent 0 2px,rgba(0,0,0,.25) 2px 4px),radial-gradient(transparent 60%,rgba(0,0,0,.55))}
+h1{margin:0;font-size:30px}
+p{margin:0;max-width:34em;line-height:1.5;opacity:.85}
+button{font:inherit;color:#030805;background:#7dffa8;border:0;border-radius:6px;padding:10px 26px;cursor:pointer;font-weight:bold}
 </style>
 </head>
 <body>
 <canvas id="c" aria-label="Binary donut game"></canvas>
-<div id="hud"></div>
-<div id="menu"><div class="box">
-  <h1 id="title">BINARY DONUT</h1>
-  <p id="msg">Clear the waves, beat the boss, level up. Your donut gets tougher gear each level.</p>
-  <canvas id="pv" width="180" height="150" aria-label="Your donut"></canvas>
-  <div class="row"><button id="bColor"></button><button id="bHat"></button><button id="bDigits"></button></div>
-  <button id="go">PLAY</button>
-  <p>Move: WASD / arrows. Shoot: hold click, or Space for auto-aim. Lean: Q / E to curve shots. Dash: Shift. Pause: P. Sound: M. Music: N. Tilt works if your laptop has a sensor.</p>
-  <p>Get close: point-blank shots do 4x damage. Beating a boss gives a life, and it drops a 1UP for a second one (max 6).</p>
-</div></div>
+<div id="hud"><span id="score"></span><span id="lives"></span><span id="mode"></span></div>
+<div id="menu">
+  <h1 id="title">Binary Donut</h1>
+  <p id="msg">Eat the green 1s. Blast the red 0s. A big boss shows up every 15 kills.</p>
+  <p>Move: WASD or arrows. Shoot: click and hold to aim, or Space for the nearest 0. Lean: Q and E to curve your shots. Dash: Shift. Pause: P. Sound: M. If tilt is detected, tip your laptop to roll.</p>
+  <p>Quick kills build a combo. A gold 8 gives triple shot.</p>
+  <button id="go">Play</button>
+</div>
 <script>
 const $ = id => document.getElementById(id);
-const cv = $('c'), ctx = cv.getContext('2d'), pv = $('pv').getContext('2d');
-let w, h, dpr;
+const cv = $('c'), ctx = cv.getContext('2d');
+let w, h;
 function resize() {
-  dpr = window.devicePixelRatio || 1;
+  const d = window.devicePixelRatio || 1;
   w = cv.clientWidth; h = cv.clientHeight;
-  cv.width = w * dpr; cv.height = h * dpr;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  cv.width = w * d; cv.height = h * d;
+  ctx.setTransform(d, 0, 0, d, 0, 0);
 }
 addEventListener('resize', resize);
-const FONT = "'Press Start 2P', monospace";
-const rand = (a, b) => a + Math.random() * (b - a);
-const clamp = v => Math.max(-1, Math.min(1, v));
-const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
-// ---------- customisation ----------
-const COLORS = [['MATRIX', 140], ['ICE', 195], ['BUBBLEGUM', 320], ['GOLD', 46], ['LAVA', 14], ['VOID', 265]];
-const HATS = ['NONE', 'SHADES', 'CROWN', 'HEADBAND', 'CAP'];
-const DIGITS = ['01', '1 ONLY', '0 ONLY'];
-const look = { color: 0, hat: 1, digits: 0 };
-let best = 0, bestLevel = 1;
-try {
-  Object.assign(look, JSON.parse(localStorage.getItem('donutLook') || '{}'));
-  best = +localStorage.getItem('donutBest') || 0;
-  bestLevel = +localStorage.getItem('donutLevel') || 1;
-} catch (e) {}
-function labels() {
-  $('bColor').textContent = 'COLOR: ' + COLORS[look.color % COLORS.length][0];
-  $('bHat').textContent = 'HAT: ' + HATS[look.hat % HATS.length];
-  $('bDigits').textContent = 'DIGITS: ' + DIGITS[look.digits % DIGITS.length];
-}
-function cycle(key, n) {
-  look[key] = (look[key] + 1) % n;
-  labels();
-  try { localStorage.setItem('donutLook', JSON.stringify(look)); } catch (e) {}
-}
-$('bColor').onclick = () => cycle('color', COLORS.length);
-$('bHat').onclick = () => cycle('hat', HATS.length);
-$('bDigits').onclick = () => cycle('digits', DIGITS.length);
-
-// ---------- input ----------
+// ---- input ----
 const keys = {};
-let pointer = null, tilt = null, zero = null, state = 'menu';
+let pointer = null, tilt = null, zero = null;
 addEventListener('keydown', e => {
-  if (state !== 'menu' && (e.code.startsWith('Arrow') || e.code === 'Space')) e.preventDefault();
+  if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
   keys[e.code] = true;
-  if (e.repeat) return;
-  if (e.code === 'KeyP' && state !== 'menu') state = state === 'play' ? 'pause' : 'play';
-  if (e.code === 'KeyM') muted = !muted;
-  if (e.code === 'KeyN') musicOff = !musicOff;
-  if (e.code.startsWith('Shift') && state === 'play') dash();
+  if (e.code === 'KeyP' && !e.repeat && state !== 'menu') state = state === 'play' ? 'pause' : 'play';
+  if (e.code === 'KeyM' && !e.repeat) muted = !muted;
+  if (e.code.startsWith('Shift') && !e.repeat && state === 'play') dash();
 });
 addEventListener('keyup', e => keys[e.code] = false);
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; pointer = null; });
-cv.onpointerdown = e => { pointer = { x: e.clientX, y: e.clientY }; cv.setPointerCapture(e.pointerId); };
-cv.onpointermove = e => { if (pointer) pointer = { x: e.clientX, y: e.clientY }; };
+cv.onpointerdown = e => { pointer = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); };
+cv.onpointermove = e => { if (pointer) pointer = [e.clientX, e.clientY]; };
 cv.onpointerup = cv.onpointercancel = () => pointer = null;
-addEventListener('deviceorientation', e => {
-  if (e.beta === null || e.gamma === null) return;
-  if (!zero) zero = [e.gamma, e.beta];
+
+function onTilt(e) {
+  if (e.beta === null || e.gamma === null) return;   // no real sensor
+  if (!zero) zero = [e.gamma, e.beta];               // how you hold it now = level
   tilt = [e.gamma - zero[0], e.beta - zero[1]];
-});
+}
+addEventListener('deviceorientation', onTilt);
+
+const clamp = v => Math.max(-1, Math.min(1, v));
 function steer() {
   let x = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0);
   let y = (keys.ArrowDown || keys.KeyS ? 1 : 0) - (keys.ArrowUp || keys.KeyW ? 1 : 0);
@@ -103,66 +69,180 @@ function steer() {
   return [clamp(x), clamp(y)];
 }
 
-// ---------- sound ----------
-let audio, noise, muted = false, musicOff = false, step = 0, noteT = 0;
+// ---- game ----
+let state = 'menu', you, food, bugs, score, lives, safe, best = 0, A = 1, B = .4;
+try { best = +localStorage.getItem('donutBest') || 0; } catch (e) {}
+
+const size = () => Math.max(34, Math.min(w, h) * .08);
+let shots, sparks, cool, lean, combo, comboT, kills, triple, gold, boss, dashCool, shake, spawnT, muted = false, audio;
+
 function beep(freq, len, type, slide) {
   if (muted || !audio) return;
   const t = audio.currentTime, o = audio.createOscillator(), g = audio.createGain();
   o.type = type || 'square';
   o.frequency.setValueAtTime(freq, t);
   o.frequency.exponentialRampToValueAtTime(Math.max(30, freq * (slide || 1)), t + len);
-  g.gain.setValueAtTime(.045, t);
+  g.gain.setValueAtTime(.05, t);
   g.gain.exponentialRampToValueAtTime(.001, t + len);
   o.connect(g).connect(audio.destination);
   o.start(t); o.stop(t + len);
 }
-const LEAD = [69,0,72,76,0,72,69,0, 65,0,69,72,0,69,65,0, 67,0,71,74,79,0,74,71, 64,68,71,76,74,71,68,0];
-const BASS = [45,41,43,40];
-function tone(midi, t, len, type, vol) {
-  const o = audio.createOscillator(), g = audio.createGain();
-  o.type = type; o.frequency.value = 440 * Math.pow(2, (midi - 69) / 12);
-  g.gain.setValueAtTime(vol, t);
-  g.gain.linearRampToValueAtTime(0, t + len);
-  o.connect(g).connect(audio.destination);
-  o.start(t); o.stop(t + len);
-}
-function drum(t, len, vol) {
-  if (!noise) {
-    noise = audio.createBuffer(1, audio.sampleRate / 5, audio.sampleRate);
-    const d = noise.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() < .5 ? -1 : 1;
+function burst(x, y, color, n) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * 6.283, v = 60 + Math.random() * 240;
+    sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: .3 + Math.random() * .4, color, ch: i % 2 ? '1' : '0' });
   }
-  const n = audio.createBufferSource(), g = audio.createGain();
-  n.buffer = noise;
-  g.gain.setValueAtTime(vol, t);
-  g.gain.exponentialRampToValueAtTime(.001, t + len);
-  n.connect(g).connect(audio.destination);
-  n.start(t); n.stop(t + len);
 }
-function music() {
-  if (!audio || muted || musicOff || state !== 'play') return;
-  const gap = boss ? .11 : .14, key = [0, 2, -2, 3, 5][(level - 1) % 5];
-  if (noteT < audio.currentTime) noteT = audio.currentTime + .05;
-  while (noteT < audio.currentTime + .15) {
-    const i = step % 32;
-    if (LEAD[i]) tone(LEAD[i] + key, noteT, gap * .9, 'square', .025);
-    if (i % 2 === 0) tone(BASS[i >> 3] + key + (i % 4 ? 12 : 0), noteT, gap * 1.6, 'triangle', .09);
-    if (i % 4 === 0) drum(noteT, .09, .05); else if (i % 2 === 0) drum(noteT, .03, .025);
-    step++; noteT += gap;
+function dash() {
+  if (dashCool > 0) return;
+  const [sx, sy] = steer();
+  if (!sx && !sy) return;
+  you.vx += sx * 900; you.vy += sy * 900;
+  dashCool = 1.2; safe = Math.max(safe, .35);
+  burst(you.x, you.y, '#7dffa8', 14);
+  beep(200, .18, 'sawtooth', 4);
+}
+function fire() {
+  let tx, ty;
+  if (pointer) [tx, ty] = pointer;
+  else {
+    const targets = boss ? bugs.concat(boss) : bugs;
+    if (!targets.length) return;
+    const t = targets.reduce((a, b) => Math.hypot(a.x - you.x, a.y - you.y) < Math.hypot(b.x - you.x, b.y - you.y) ? a : b);
+    tx = t.x; ty = t.y;
   }
+  const a = Math.atan2(ty - you.y, tx - you.x);
+  for (const off of triple > 0 ? [-.22, 0, .22] : [0]) {
+    shots.push({ x: you.x, y: you.y, vx: Math.cos(a + off) * 620, vy: Math.sin(a + off) * 620, life: 1.4 });
+  }
+  cool = .2;
+  beep(520, .08, 'square', .5);
+}
+const spot = () => ({ x: 40 + Math.random() * (w - 80), y: 60 + Math.random() * (h - 100) });
+function addBug() {
+  let b;
+  let tries = 0;
+  do { b = spot(); } while (Math.hypot(b.x - you.x, b.y - you.y) < size() * 4 && ++tries < 30);
+  const a = Math.random() * 6.283, v = 70 + Math.min(score * 4, 160);
+  b.vx = Math.cos(a) * v; b.vy = Math.sin(a) * v;
+  bugs.push(b);
+}
+function start() {
+  you = { x: w / 2, y: h / 2, vx: 0, vy: 0 };
+  score = 0; lives = 3; safe = 2; bugs = []; zero = null;
+  shots = []; sparks = []; cool = 0; lean = 0; combo = 0; comboT = 0; kills = 0;
+  triple = 0; gold = null; boss = null; dashCool = 0; shake = 0; spawnT = 2;
+  food = spot();
+  addBug(); addBug();
+  state = 'play';
+  $('menu').hidden = true;
+}
+$('go').onclick = () => {
+  // Some browsers need permission, asked from a click.
+  const D = window.DeviceOrientationEvent;
+  if (D && D.requestPermission) D.requestPermission().catch(() => {});
+  $('go').blur();
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!audio && AC) audio = new AC();
+  start();
+};
+
+function update(dt) {
+  const [sx, sy] = steer();
+  const drag = Math.exp(-3 * dt);
+  you.vx = (you.vx + sx * 1500 * dt) * drag;
+  you.vy = (you.vy + sy * 1500 * dt) * drag;
+  you.x += you.vx * dt; you.y += you.vy * dt;
+  const r = size();
+  if (you.x < r || you.x > w - r) { you.x = Math.max(r, Math.min(w - r, you.x)); you.vx *= -.6; }
+  if (you.y < r || you.y > h - r) { you.y = Math.max(r, Math.min(h - r, you.y)); you.vy *= -.6; }
+
+  cool -= dt; dashCool -= dt; triple -= dt; shake = Math.max(0, shake - dt * 30);
+  comboT -= dt; if (comboT <= 0) combo = 0;
+  const turn = (keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0);
+  lean = turn ? clamp(lean + turn * 3 * dt) : lean * Math.exp(-5 * dt);
+  if ((pointer || keys.Space) && cool <= 0) fire();
+
+  if (Math.hypot(food.x - you.x, food.y - you.y) < r + 10) {
+    score += 5; food = spot(); beep(660, .12, 'triangle', 2);
+  }
+  if (gold) {
+    gold.t -= dt;
+    if (Math.hypot(gold.x - you.x, gold.y - you.y) < r + 14) { triple = 8; gold = null; beep(440, .4, 'triangle', 3); }
+    else if (gold.t <= 0) gold = null;
+  }
+  spawnT -= dt;
+  if (spawnT <= 0 && bugs.length < (boss ? 4 : 12)) {
+    addBug(); spawnT = Math.max(.6, 2.2 - kills * .03);
+  }
+
+  // Leaning bends every shot in flight.
+  const bend = lean * 3 * dt, c = Math.cos(bend), sn = Math.sin(bend);
+  for (const p of shots) {
+    [p.vx, p.vy] = [p.vx * c - p.vy * sn, p.vx * sn + p.vy * c];
+    p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+    const i = bugs.findIndex(b => Math.hypot(b.x - p.x, b.y - p.y) < 24);
+    if (i >= 0) {
+      const dead = bugs.splice(i, 1)[0];
+      p.life = 0; kills++; combo++; comboT = 2.5;
+      score += Math.min(combo, 8);
+      burst(dead.x, dead.y, '#ff5d5d', 14);
+      beep(180, .15, 'sawtooth', .4);
+      if (kills % 8 === 0) gold = Object.assign(spot(), { t: 6 });
+      if (kills % 15 === 0 && !boss) {
+        boss = { x: w / 2, y: -60, hp: 20 + kills / 2, vx: 0, vy: 0 };
+        boss.max = boss.hp;
+        beep(90, .8, 'sawtooth', 2);
+      }
+    } else if (boss && Math.hypot(boss.x - p.x, boss.y - p.y) < 52) {
+      p.life = 0; boss.hp--; burst(p.x, p.y, '#ff5d5d', 4); beep(120, .06);
+      if (boss.hp <= 0) {
+        score += 50; shake = 14; burst(boss.x, boss.y, '#ffd84d', 70);
+        boss = null; beep(300, .6, 'square', 4);
+      }
+    }
+  }
+  shots = shots.filter(p => p.life > 0);
+
+  safe -= dt;
+  if (boss) {
+    const a = Math.atan2(you.y - boss.y, you.x - boss.x), v = 75;
+    boss.x += Math.cos(a) * v * dt; boss.y += Math.sin(a) * v * dt;
+  }
+  for (const b of bugs) {
+    b.x += b.vx * dt; b.y += b.vy * dt;
+    if (b.x < 12) b.vx = Math.abs(b.vx);
+    if (b.x > w - 12) b.vx = -Math.abs(b.vx);
+    if (b.y < 12) b.vy = Math.abs(b.vy);
+    if (b.y > h - 12) b.vy = -Math.abs(b.vy);
+  }
+  if (safe <= 0 && (bugs.some(b => Math.hypot(b.x - you.x, b.y - you.y) < r * .85 + 8) ||
+      (boss && Math.hypot(boss.x - you.x, boss.y - you.y) < r * .85 + 40))) {
+    lives--; safe = 1.5; combo = 0; shake = 12;
+    beep(150, .4, 'sawtooth', .3);
+    if (!lives) return gameOver();
+  }
+}
+function gameOver() {
+  state = 'menu';
+  best = Math.max(best, score);
+  try { localStorage.setItem('donutBest', best); } catch (e) {}
+  $('title').textContent = 'Game over';
+  $('msg').textContent = 'Score ' + score + ', ' + kills + ' zeros blasted. Best: ' + best + '.';
+  $('go').textContent = 'Play again';
+  $('menu').hidden = false;
 }
 
-// ---------- the donut ----------
-const N = 30, zbuf = new Float32Array(N * N), lum = new Float32Array(N * N), bit = new Uint8Array(N * N);
+// ---- drawing ----
+const N = 34, zbuf = new Float32Array(N * N), lum = new Float32Array(N * N), bit = new Uint8Array(N * N);
 const bitAt = (i, j) => (Math.imul(i * 73856093 ^ j * 19349663, 2654435761) >>> 31);
-let A = 1, B = .4;
-function donut(g, x0, y0, radius, tier) {
+function donut(x0, y0, radius) {
   zbuf.fill(0);
-  const cell = radius * 2 / N, K1 = N * 5 * 3 / 24, hue = COLORS[look.color % COLORS.length][1];
+  const cell = radius * 2 / N, K1 = N * 5 * 3 / 24;
   const cA = Math.cos(A), sA = Math.sin(A), cB = Math.cos(B), sB = Math.sin(B);
-  for (let t = 0; t < 6.283; t += .1) {
+  for (let t = 0; t < 6.283; t += .09) {
     const ct = Math.cos(t), st = Math.sin(t), cx = 2 + ct, cy = st;
-    for (let p = 0; p < 6.283; p += .04) {
+    for (let p = 0; p < 6.283; p += .035) {
       const cp = Math.cos(p), sp = Math.sin(p);
       const x = cx * (cB * cp + sA * sB * sp) - cy * cA * sB;
       const y = cx * (sB * cp - sA * cB * sp) + cy * cA * cB;
@@ -177,461 +257,19 @@ function donut(g, x0, y0, radius, tier) {
       }
     }
   }
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  if (tier >= 6) {                       // burning aura
-    g.font = 'bold ' + radius * .28 + 'px monospace';
-    for (let i = 0; i < 26; i++) {
-      const a = i / 26 * 6.283 + A, r = radius * (1.15 + Math.random() * .4);
-      g.fillStyle = 'hsl(' + rand(10, 50) + ' 100% 55%)';
-      g.fillText(i % 2 ? '1' : '0', x0 + Math.cos(a) * r, y0 + Math.sin(a) * r - radius * .15);
-    }
-  }
-  g.font = 'bold ' + cell * 1.35 + 'px monospace';
+  ctx.font = 'bold ' + cell * 1.35 + 'px ui-monospace,Menlo,Consolas,monospace';
   for (let k = 0; k < N * N; k++) {
     if (!zbuf[k]) continue;
-    g.fillStyle = 'hsl(' + hue + ' 100% ' + (30 + Math.max(0, lum[k]) * 42) + '%)';
-    const d = look.digits % 3 === 1 ? 1 : look.digits % 3 === 2 ? 0 : bit[k];
-    g.fillText(d ? '1' : '0', x0 - radius + (k % N + .5) * cell, y0 - radius + (Math.floor(k / N) + .5) * cell);
-  }
-  gear(g, x0, y0, radius, tier, hue);
-}
-function poly(g, color, pts) {
-  g.fillStyle = color; g.beginPath();
-  pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
-  g.closePath(); g.fill();
-}
-// Tougher gear is earned by level; the hat is the player's choice.
-function gear(g, x, y, r, tier, hue) {
-  if (tier >= 3) {                       // spinning spikes
-    for (let i = 0; i < 10; i++) {
-      const a = i / 10 * 6.283 + B * .8, at = (d, o) => [x + Math.cos(a + o) * r * d, y + Math.sin(a + o) * r * d];
-      poly(g, '#dfe8ef', [at(1, -.1), at(1.38, 0), at(1, .1)]);
-    }
-  }
-  if (tier >= 4) {                       // armour plates
-    g.strokeStyle = '#8fa3b5'; g.lineWidth = r * .14;
-    for (let i = 0; i < 4; i++) {
-      g.beginPath(); g.arc(x, y, r * .99, i * 1.571 - B, i * 1.571 - B + .9); g.stroke();
-    }
-  }
-  if (tier >= 5) for (const s of [-1, 1]) {   // horns
-    poly(g, '#ff4d4d', [[x + s * r * .35, y - r * .8], [x + s * r * .95, y - r * 1.45], [x + s * r * .8, y - r * .55]]);
-  }
-  if (tier >= 2) {                       // angry brows
-    g.strokeStyle = '#fff'; g.lineWidth = r * .1;
-    for (const s of [-1, 1]) {
-      g.beginPath(); g.moveTo(x + s * r * .55, y - r * .62); g.lineTo(x + s * r * .12, y - r * .4); g.stroke();
-    }
-  }
-  const hat = HATS[look.hat % HATS.length];
-  if (hat === 'SHADES') {
-    g.fillStyle = '#000'; g.strokeStyle = '#fff'; g.lineWidth = 2;
-    for (const s of [-1, 1]) {
-      g.fillRect(x + s * r * .34 - r * .24, y - r * .36, r * .48, r * .26);
-      g.strokeRect(x + s * r * .34 - r * .24, y - r * .36, r * .48, r * .26);
-    }
-    g.fillRect(x - r * .12, y - r * .3, r * .24, r * .07);
-  } else if (hat === 'CROWN') {
-    poly(g, '#ffd84d', [[x - r * .55, y - r * .7], [x - r * .65, y - r * 1.35], [x - r * .28, y - r * 1.02], [x, y - r * 1.45],
-      [x + r * .28, y - r * 1.02], [x + r * .65, y - r * 1.35], [x + r * .55, y - r * .7]]);
-  } else if (hat === 'HEADBAND') {
-    g.fillStyle = '#ff3b3b';
-    g.fillRect(x - r * .85, y - r * .7, r * 1.7, r * .2);
-    poly(g, '#ff3b3b', [[x - r * .8, y - r * .6], [x - r * 1.45, y - r * .35 + Math.sin(A * 6) * 4], [x - r * 1.3, y - r * .7]]);
-  } else if (hat === 'CAP') {
-    g.fillStyle = 'hsl(' + ((hue + 180) % 360) + ' 80% 55%)';
-    g.beginPath(); g.arc(x, y - r * .72, r * .5, Math.PI, 0); g.fill();
-    g.fillRect(x, y - r * .78, r * .9, r * .12);
+    ctx.fillStyle = 'hsl(140 100% ' + (22 + Math.max(0, lum[k]) * 45) + '%)';
+    ctx.fillText(bit[k] ? '1' : '0', x0 - radius + (k % N + .5) * cell, y0 - radius + (Math.floor(k / N) + .5) * cell);
   }
 }
-
-// ---------- levels, enemies, weapons ----------
-const LEVELS = [['BOOT SECTOR', 140], ['THE CACHE', 195], ['FIREWALL', 14], ['MEMORY LEAK', 285], ['STACK OVERFLOW', 320], ['KERNEL PANIC', 0]];
-const KINDS = {
-  zero:   { hp: 3, speed: 60,  color: '#ff5d5d', from: 1, tip: 'ZERO: drifts at you' },
-  dasher: { hp: 3, speed: 45,  color: '#ff9d2e', from: 2, tip: 'DASHER: flashes, then charges' },
-  turret: { hp: 5, speed: 30,  color: '#d06bff', from: 3, tip: 'TURRET: shoots bits' },
-  split:  { hp: 4, speed: 50,  color: '#ff4fa8', from: 4, tip: 'PAIR: splits in two' },
-  shield: { hp: 9, speed: 40,  color: '#4fd8ff', from: 5, tip: 'SHIELD: get close to crack it' }
-};
-const WEAPONS = { SPREAD: '#ffd84d', LASER: '#2be4ff', HOMING: '#ff2bd6', ORBIT: '#7dffa8', NOVA: '#ffffff', OVERCLOCK: '#b6ff2b', '1UP': '#ff6b8a' };
-let you, food, bugs, shots, foes, sparks, texts, rings, drops, boss, score, lives, level, kills, waves, waveT, pending, combo, comboT, cool, lean, dashCool, boost, safe, shake, flash, glitch, warp, weapon, weaponT, dropT, laser;
-
-const size = () => Math.max(30, Math.min(w, h) * .065);
-const tier = () => Math.min(level, 6);
-const spot = () => ({ x: rand(60, w - 60), y: rand(90, h - 60) });
-function say(x, y, str, color, px, life) { texts.push({ x, y, str, color, px, life: life || .8 }); }
-function ring(x, y, color, max) { rings.push({ x, y, color, max, r: 6 }); }
-function burst(x, y, color, n, speed) {
-  for (let i = 0; i < n && sparks.length < 450; i++) {
-    const a = rand(0, 6.283), v = rand(60, speed || 300);
-    sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(.3, .8), color, ch: i % 2 ? '1' : '0' });
-  }
-}
-function startLevel(n) {
-  level = n; waves = 0; waveT = 2.2; pending = null; boss = null; foes = []; bugs = []; warp = 1.6; flash = .4;
-  say(w / 2, h * .36, 'LEVEL ' + n, '#fff', 26, 2);
-  say(w / 2, h * .36 + 40, LEVELS[(n - 1) % LEVELS.length][0], '#ffd84d', 14, 2);
-  const fresh = Object.values(KINDS).find(k => k.from === n);
-  if (fresh) say(w / 2, h * .36 + 70, fresh.tip, fresh.color, 9, 2.6);
-  beep(330, .5, 'square', 3);
-}
-function makeBug(kind, x, y) {
-  const k = KINDS[kind];
-  return { kind, x, y, hp: k.hp, max: k.hp, hit: 0, t: rand(1.5, 3), vx: 0, vy: 0, in: 1.2 };
-}
-// A wave is a neat line that enters from one edge, after a warning.
-function planWave() {
-  const open = Object.keys(KINDS).filter(k => KINDS[k].from <= level);
-  const kind = waves === 0 ? open[open.length - 1] : open[Math.floor(Math.random() * open.length)];
-  const count = Math.min(3 + Math.floor(level / 2), 7);
-  pending = { kind, count: kind === 'turret' || kind === 'shield' ? Math.ceil(count / 2) : count, side: Math.floor(rand(0, 4)), t: 1.1 };
-}
-function launchWave() {
-  const { kind, count, side } = pending;
-  for (let i = 0; i < count; i++) {
-    const f = .5 + (i - (count - 1) / 2) * Math.min(.13, .7 / count);
-    const [x, y] = [[f * w, -20], [w + 20, f * h], [f * w, h + 20], [-20, f * h]][side];
-    const b = makeBug(kind, x, y);
-    [b.vx, b.vy] = [[0, 130], [-130, 0], [0, -130], [130, 0]][side];
-    bugs.push(b);
-  }
-  waves++; pending = null; waveT = 7;
-}
-function spawnBoss() {
-  const hp = 45 + level * 30;
-  boss = { x: w / 2, y: -70, hp, max: hp, hit: 0, t: 2, spin: 0 };
-  flash = .4; shake = 10;
-  say(w / 2, h * .4, 'BOSS INCOMING', '#ff5d5d', 20, 1.8);
-  beep(90, .9, 'sawtooth', 2);
-}
-function start() {
-  you = { x: w / 2, y: h / 2, vx: 0, vy: 0 };
-  score = 0; lives = 4; safe = 2; kills = 0; zero = null; combo = 0; comboT = 0; cool = 0; lean = 0; dashCool = 0; boost = 0;
-  shots = []; sparks = []; texts = []; rings = []; drops = []; shake = 0; glitch = 0; weapon = null; weaponT = 0; dropT = 6; laser = null; step = 0;
-  food = spot();
-  startLevel(1);
-  state = 'play';
-  $('menu').hidden = true;
-}
-$('go').onclick = () => {
-  const D = window.DeviceOrientationEvent;
-  if (D && D.requestPermission) D.requestPermission().catch(() => {});
-  const AC = window.AudioContext || window.webkitAudioContext;
-  if (!audio && AC) audio = new AC();
-  $('go').blur();
-  start();
-};
-
-// ---------- combat ----------
-// Point blank does 4, far away does 1.
-function damage(o) {
-  const near = size() * 2, far = Math.min(w, h) * .7;
-  return 1 + Math.round(3 * Math.max(0, Math.min(1, (far - dist(o, you)) / (far - near))));
-}
-function targets() { return boss ? bugs.concat(boss) : bugs; }
-function nearest(from) {
-  let found = null, d = 1e9;
-  for (const t of targets()) {
-    const e = dist(from, t);
-    if (e < d && t.x > 0 && t.x < w && t.y > 0 && t.y < h) { d = e; found = t; }
-  }
-  return found;
-}
-function hurt(t, dmg) {
-  if (t.hp <= 0) return;
-  if (t.kind === 'shield' && dmg < 3) {          // shields shrug off long shots
-    say(t.x, t.y - 26, 'BLOCK', '#4fd8ff', 8); beep(900, .05); return;
-  }
-  t.hp -= dmg; t.hit = .12;
-  say(t.x + rand(-14, 14), t.y - 22, '' + dmg, dmg > 2 ? '#ffd84d' : '#fff', 7 + dmg * 2);
-  burst(t.x, t.y, t === boss ? '#ff5d5d' : KINDS[t.kind].color, 2 + dmg * 2);
-  beep(t === boss ? 100 + dmg * 40 : 240, .05);
-  if (t.hp > 0) return;
-  if (t === boss) {
-    score += 100 * level; shake = 24; flash = .6; glitch = .4;
-    burst(t.x, t.y, '#ffd84d', 160, 600);
-    for (const [c, m] of [['#ffd84d', 200], ['#ff2bd6', 340], ['#2be4ff', 480]]) ring(t.x, t.y, c, m);
-    beep(300, .7, 'square', 4);
-    lives = Math.min(lives + 1, 6);
-    drops.push({ x: Math.max(40, Math.min(w - 40, t.x)), y: Math.max(90, Math.min(h - 40, t.y)), name: '1UP', t: 10 });
-    say(you.x, you.y - 60, '+1 LIFE', '#7dffa8', 12, 1.5);
-    startLevel(level + 1);
-    return;
-  }
-  bugs.splice(bugs.indexOf(t), 1);
-  kills++; combo++; comboT = 2.5;
-  score += Math.min(combo, 8) * level;
-  burst(t.x, t.y, KINDS[t.kind].color, 20);
-  ring(t.x, t.y, KINDS[t.kind].color, 70); shake = Math.max(shake, 5);
-  if (combo > 2) say(t.x, t.y + 24, 'x' + Math.min(combo, 8), '#2be4ff', 10);
-  beep(180, .15, 'sawtooth', .4);
-  if (t.kind === 'split') for (const s of [-1, 1]) {
-    const b = makeBug('zero', t.x + s * 30, t.y); b.vx = s * 180; b.in = .4; bugs.push(b);
-  }
-}
-function grab(name) {
-  if (name === '1UP') lives = Math.min(lives + 1, 6);
-  beep(440, .4, 'triangle', 3);
-  ring(you.x, you.y, WEAPONS[name], 220);
-  say(you.x, you.y - 55, name + '!', WEAPONS[name], 14, 1.2);
-  if (name === '1UP') return;
-  if (name === 'NOVA') {                         // instant screen clear
-    flash = .7; shake = 20; glitch = .3; foes = [];
-    ring(you.x, you.y, '#fff', Math.max(w, h));
-    for (const t of targets()) hurt(t, t === boss ? 20 : 9);
-  } else if (name === 'OVERCLOCK') {             // stacks with whatever weapon you hold
-    boost = 10; dashCool = 0;
-  } else { weapon = name; weaponT = 10; }
-}
-function shoot(a, extra) {
-  shots.push(Object.assign({ x: you.x, y: you.y, vx: Math.cos(a) * 640, vy: Math.sin(a) * 640, trail: [], age: 0 }, extra));
-}
-function fire() {
-  const t = pointer || nearest(you);
-  if (!t) return;
-  const a = Math.atan2(t.y - you.y, t.x - you.x);
-  if (weapon === 'LASER') { laser = a; return; }
-  if (weapon === 'SPREAD') for (const o of [-.4, -.2, 0, .2, .4]) shoot(a + o);
-  else if (weapon === 'HOMING') for (const o of [-.6, .6]) shoot(a + o, { homing: true });
-  else shoot(a);
-  cool = .2;
-  burst(you.x + Math.cos(a) * size(), you.y + Math.sin(a) * size(), '#ffb86b', 3, 160);
-  beep(520, .08, 'square', .5);
-}
-function dash() {
-  if (dashCool > 0) return;
-  const [sx, sy] = steer();
-  if (!sx && !sy) return;
-  you.vx += sx * 900; you.vy += sy * 900;
-  dashCool = boost > 0 ? .08 : 1; safe = Math.max(safe, .35);
-  burst(you.x, you.y, '#7dffa8', 20); ring(you.x, you.y, '#2be4ff', 90);
-  beep(200, .18, 'sawtooth', 4);
-}
-function loseLife() {
-  lives--; safe = 1.8; combo = 0; shake = 18; flash = .35; glitch = .5;
-  ring(you.x, you.y, '#ff5d5d', 180); burst(you.x, you.y, '#ff5d5d', 40);
-  beep(150, .4, 'sawtooth', .3);
-  if (lives > 0) return;
-  state = 'menu';
-  best = Math.max(best, score); bestLevel = Math.max(bestLevel, level);
-  try { localStorage.setItem('donutBest', best); localStorage.setItem('donutLevel', bestLevel); } catch (e) {}
-  $('title').textContent = 'GAME OVER';
-  $('msg').textContent = 'Level ' + level + ', score ' + score + ', ' + kills + ' enemies. Best: ' + best + ' (level ' + bestLevel + ').';
-  $('go').textContent = 'PLAY AGAIN';
-  $('menu').hidden = false;
-}
-
-// ---------- update ----------
-function update(dt) {
-  const [sx, sy] = steer(), drag = Math.exp(-3.5 * dt), r = size();
-  you.vx = (you.vx + sx * 1600 * dt) * drag; you.vy = (you.vy + sy * 1600 * dt) * drag;
-  you.x = Math.max(r, Math.min(w - r, you.x + you.vx * dt));
-  you.y = Math.max(r, Math.min(h - r, you.y + you.vy * dt));
-  cool -= dt; dashCool -= dt; safe -= dt; comboT -= dt; if (comboT <= 0) combo = 0;
-  if (weapon && (weaponT -= dt) <= 0) weapon = null;
-  boost -= dt;
-  if (boost > 0 && Math.hypot(you.vx, you.vy) > 200) burst(you.x, you.y, WEAPONS.OVERCLOCK, 1, 90);
-  const turn = (keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0);
-  lean = turn ? clamp(lean + turn * 3 * dt) : lean * Math.exp(-5 * dt);
-  laser = null;
-  if ((pointer || keys.Space) && (cool <= 0 || weapon === 'LASER')) fire();
-
-  if (laser !== null && cool <= 0) {             // beam damages in pulses
-    const c = Math.cos(laser), s = Math.sin(laser);
-    for (const t of targets()) {
-      const along = (t.x - you.x) * c + (t.y - you.y) * s, off = Math.abs((t.y - you.y) * c - (t.x - you.x) * s);
-      if (along > 0 && off < (t === boss ? 55 : 24)) hurt(t, damage(t));
-    }
-    cool = .16; shake = Math.max(shake, 3); beep(880, .07, 'sawtooth', .6);
-  }
-  if (weapon === 'ORBIT') for (let i = 0; i < 4; i++) {
-    const a = A * 4 + i * 1.571, o = { x: you.x + Math.cos(a) * r * 2, y: you.y + Math.sin(a) * r * 2 };
-    for (const t of targets()) if (dist(o, t) < (t === boss ? 62 : 24) && t.hit <= 0) hurt(t, 3);
-    foes = foes.filter(f => dist(o, f) > 18);
-  }
-
-  if (Math.hypot(food.x - you.x, food.y - you.y) < r + 10) {
-    score += 5; ring(food.x, food.y, '#7dffa8', 60); say(food.x, food.y, '+5', '#7dffa8', 12); food = spot(); beep(660, .12, 'triangle', 2);
-  }
-  dropT -= dt;
-  if (dropT <= 0) {
-    const names = Object.keys(WEAPONS).filter(n => n !== '1UP'), p = spot();   // 1UP only drops from bosses
-    drops.push({ x: p.x, y: p.y, name: names[Math.floor(Math.random() * names.length)], t: 8 });
-    dropT = 11;
-  }
-  for (const d of drops) {
-    d.t -= dt;
-    if (dist(d, you) < r + 20) { d.t = 0; grab(d.name); }
-  }
-  drops = drops.filter(d => d.t > 0);
-
-  // waves, then the boss
-  const total = 3 + Math.min(level, 5);
-  if (pending) { if ((pending.t -= dt) <= 0) launchWave(); }
-  else if (waves < total) { if ((waveT -= dt) <= 0 || (!bugs.length && waves > 0 && waveT < 6)) planWave(); }
-  else if (!bugs.length && !boss) spawnBoss();
-
-  for (const b of bugs) {
-    const k = KINDS[b.kind], a = Math.atan2(you.y - b.y, you.x - b.x), v = k.speed * (1 + level * .06);
-    b.hit -= dt; b.in -= dt; b.t -= dt;
-    if (b.in <= 0) {                             // ease from entry velocity into behaviour
-      const ease = Math.min(1, dt * (b.kind === 'dasher' && b.t < 0 ? .8 : 3));
-      b.vx += (Math.cos(a) * v - b.vx) * ease; b.vy += (Math.sin(a) * v - b.vy) * ease;
-      if (b.kind === 'dasher' && b.t <= 0 && b.t > -dt * 1.5) { b.vx = Math.cos(a) * 460; b.vy = Math.sin(a) * 460; beep(130, .2, 'sawtooth', 3); }
-      if (b.kind === 'dasher' && b.t < -1) b.t = rand(2, 3.5);
-      if (b.kind === 'turret' && b.t <= 0) { foes.push({ x: b.x, y: b.y, vx: Math.cos(a) * 190, vy: Math.sin(a) * 190 }); b.t = 2.4; }
-    }
-    b.x += b.vx * dt; b.y += b.vy * dt;
-    if (b.in <= 0) { b.x = Math.max(16, Math.min(w - 16, b.x)); b.y = Math.max(16, Math.min(h - 16, b.y)); }
-  }
-  // keep enemies from stacking on top of each other
-  for (let i = 0; i < bugs.length; i++) for (let j = i + 1; j < bugs.length; j++) {
-    const p = bugs[i], q = bugs[j], d = dist(p, q);
-    if (d < 40 && d > 0) {
-      const push = (40 - d) / d / 2, dx = (q.x - p.x) * push, dy = (q.y - p.y) * push;
-      p.x -= dx; p.y -= dy; q.x += dx; q.y += dy;
-    }
-  }
-  if (boss) {
-    const a = Math.atan2(you.y - boss.y, you.x - boss.x), v = 55 + level * 6;
-    boss.x += Math.cos(a) * v * dt; boss.y += Math.sin(a) * v * dt;
-    boss.hit -= dt; boss.t -= dt;
-    if (boss.t <= 0 && boss.y > 0) {
-      boss.spin += .3; boss.t = Math.max(1.6, 3.4 - level * .2);
-      const n = Math.min(6 + level * 2, 18);
-      for (let i = 0; i < n; i++) {
-        const q = boss.spin + i / n * 6.283;
-        foes.push({ x: boss.x, y: boss.y, vx: Math.cos(q) * 150, vy: Math.sin(q) * 150 });
-      }
-      ring(boss.x, boss.y, '#ff5d5d', 110); beep(110, .25, 'square', .6);
-    }
-  }
-
-  // Leaning bends every shot in flight.
-  const bend = lean * 3 * dt;
-  for (const p of shots) {
-    let turnBy = bend;
-    if (p.homing) {
-      const t = nearest(p);
-      if (t) {
-        const d = Math.atan2(t.y - p.y, t.x - p.x) - Math.atan2(p.vy, p.vx);
-        turnBy += clamp(Math.atan2(Math.sin(d), Math.cos(d)) * 4) * 7 * dt;
-      }
-    }
-    const c = Math.cos(turnBy), s = Math.sin(turnBy);
-    [p.vx, p.vy] = [p.vx * c - p.vy * s, p.vx * s + p.vy * c];
-    p.trail.push([p.x, p.y]); if (p.trail.length > 6) p.trail.shift();
-    p.x += p.vx * dt; p.y += p.vy * dt; p.age += dt;
-    if (p.x < -20 || p.x > w + 20 || p.y < -20 || p.y > h + 20 || (p.homing && p.age > 6)) { p.done = true; continue; }
-    const t = targets().find(t => dist(t, p) < (t === boss ? 52 : 22));
-    if (t) { p.done = true; hurt(t, damage(t)); }
-  }
-  shots = shots.filter(p => !p.done);
-
-  for (const f of foes) { f.x += f.vx * dt; f.y += f.vy * dt; }
-  foes = foes.filter(f => f.x > -20 && f.x < w + 20 && f.y > -20 && f.y < h + 20);
-  if (safe <= 0 && (bugs.some(b => dist(b, you) < r * .85 + 10) || foes.some(f => dist(f, you) < r * .8) ||
-      (boss && dist(boss, you) < r * .85 + 42))) loseLife();
-}
-
-// ---------- draw ----------
-function glyph(str, x, y, color, px) {
-  ctx.font = 'bold ' + px + 'px monospace';
-  ctx.fillStyle = color;
-  ctx.fillText(str, x, y);
-}
-function backdrop(now) {
-  const hue = LEVELS[((level || 1) - 1) % LEVELS.length][1];
-  ctx.fillStyle = 'hsl(' + hue + ' 60% 3%)';
-  ctx.fillRect(0, 0, w, h);
-  // scrolling synth grid
-  ctx.strokeStyle = 'hsl(' + hue + ' 90% 45% / .22)'; ctx.lineWidth = 1;
-  const top = h * .55, off = (now * .0006) % 1;
-  ctx.beginPath();
-  for (let i = 0; i < 12; i++) { const y = top + Math.pow((i + off) / 12, 2) * (h - top); ctx.moveTo(0, y); ctx.lineTo(w, y); }
-  for (let i = -12; i <= 12; i++) { ctx.moveTo(w / 2 + i * w / 40, top); ctx.lineTo(w / 2 + i * w / 7, h); }
-  ctx.stroke();
-  // binary starfield that stretches into a warp between levels
-  const stretch = Math.max(0, warp || 0);
-  for (let i = 0; i < 80; i++) {
-    const y = (i * 89 + now * (.015 + i % 3 * .02) * (1 + stretch * 6)) % h;
-    for (let n = 0; n <= stretch * 3; n++) {
-      glyph(i % 2 ? '1' : '0', (i * 137.5) % w, y - n * 14, 'hsl(' + (hue + (i % 7 ? 0 : 160)) + ' 70% ' + (22 - n * 4) + '%)', 8 + i % 3 * 4);
-    }
-  }
-}
-function drawBug(b, now) {
-  const k = KINDS[b.kind];
-  const warn = b.kind === 'dasher' && b.t < .5 && b.t > 0 && Math.floor(now / 60) % 2;
-  const color = b.hit > 0 || warn ? '#fff' : k.color;
-  glyph(b.kind === 'split' ? '00' : '0', b.x, b.y, color, 34);   // every zero is the same size
-  ctx.strokeStyle = color; ctx.lineWidth = 3;
-  if (b.kind === 'turret') ctx.strokeRect(b.x - 18, b.y - 18, 36, 36);
-  if (b.kind === 'shield') { ctx.beginPath(); ctx.arc(b.x, b.y, 22, now / 200, now / 200 + 4.8); ctx.stroke(); }
-  if (b.hp < b.max) for (let i = 0; i < b.hp; i++) { ctx.fillStyle = k.color; ctx.fillRect(b.x - b.max * 2.5 + i * 5, b.y + 24, 4, 4); }
-}
-function draw(now) {
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  backdrop(now);
-  if (!you) return;
-  const r = size();
-  ctx.save();
-  if (shake > 0 && state === 'play') ctx.translate(rand(-.5, .5) * shake, rand(-.5, .5) * shake);
-  glyph('1', food.x, food.y, '#7dffa8', 30 + Math.sin(now / 120) * 4);
-  for (const d of drops) if (d.t > 2 || Math.floor(now / 100) % 2) {
-    ctx.strokeStyle = WEAPONS[d.name]; ctx.lineWidth = 3;
-    ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(now / 400); ctx.strokeRect(-18, -18, 36, 36); ctx.restore();
-    glyph(d.name[0], d.x, d.y, WEAPONS[d.name], 24);
-    ctx.font = '8px ' + FONT; ctx.fillText(d.name, d.x, d.y + 34);
-  }
-  if (pending && Math.floor(now / 120) % 2) {    // warning bar where the next wave enters
-    ctx.fillStyle = KINDS[pending.kind].color;
-    ctx.fillRect(...[[w * .15, 0, w * .7, 8], [w - 8, h * .15, 8, h * .7], [w * .15, h - 8, w * .7, 8], [0, h * .15, 8, h * .7]][pending.side]);
-  }
-  for (const b of bugs) drawBug(b, now);
-  if (boss) {
-    glyph('0', boss.x, boss.y, boss.hit > 0 ? '#fff' : '#ff5d5d', 140 + Math.sin(now / 150) * 8);
-    for (let i = 0; i < 12; i++) {
-      const a = now / 500 + i / 12 * 6.283;
-      glyph('1', boss.x + Math.cos(a) * 66, boss.y + Math.sin(a) * 66, '#ffd84d', 14);
-    }
-    ctx.fillStyle = '#ff5d5d';
-    ctx.fillRect(boss.x - 60, boss.y - 90, 120 * Math.max(0, boss.hp) / boss.max, 8);
-  }
-  for (const f of foes) glyph('0', f.x, f.y, Math.floor(now / 90) % 2 ? '#ff8a8a' : '#fff', 16);
-  if (laser !== null) {
-    ctx.save(); ctx.translate(you.x, you.y); ctx.rotate(laser);
-    for (const [c, t] of [['#2be4ff55', 26], ['#2be4ff', 12], ['#fff', 4]]) { ctx.fillStyle = c; ctx.fillRect(r, -t / 2, w + h, t + rand(-2, 2)); }
-    ctx.restore();
-  }
-  for (const p of shots) {                       // little donuts
-    const c = p.homing ? '#ff2bd6' : '#ffb86b';
-    ctx.fillStyle = c; p.trail.forEach(([x, y], n) => ctx.fillRect(x - n / 2, y - n / 2, n, n));
-    ctx.strokeStyle = c; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(p.x, p.y, 7, 0, 6.283); ctx.stroke();
-  }
-  if (weapon === 'ORBIT') for (let i = 0; i < 4; i++) {
-    const a = A * 4 + i * 1.571;
-    glyph('1', you.x + Math.cos(a) * r * 2, you.y + Math.sin(a) * r * 2, '#7dffa8', 30);
-  }
-  for (const p of sparks) glyph(p.ch, p.x, p.y, p.color, 13);
-  for (const g of rings) {
-    ctx.strokeStyle = g.color; ctx.lineWidth = 4; ctx.globalAlpha = Math.max(0, 1 - g.r / g.max);
-    ctx.strokeRect(g.x - g.r, g.y - g.r, g.r * 2, g.r * 2);
-    ctx.globalAlpha = 1;
-  }
-  if (safe <= 0 || Math.floor(now / 100) % 2) {
-    ctx.save(); ctx.translate(you.x, you.y); ctx.rotate(lean * .7);
-    donut(ctx, 0, 0, r, tier());
-    ctx.restore();
-  }
-  for (const t of texts) { ctx.font = t.px + 'px ' + FONT; ctx.fillStyle = t.color; ctx.fillText(t.str, t.x, t.y); }
-  ctx.restore();
-  if (glitch > 0) for (let i = 0; i < 6; i++) {  // torn scanlines on big hits
-    const y = rand(0, h - 30), tall = rand(4, 30);
-    ctx.drawImage(cv, 0, y * dpr, w * dpr, tall * dpr, rand(-40, 40) * glitch * 2, y, w, tall);
-  }
-  if (flash > 0) { ctx.fillStyle = 'rgba(255,255,255,' + Math.min(.7, flash) + ')'; ctx.fillRect(0, 0, w, h); }
+function glyph(ch, o, color, px) {
+  ctx.font = 'bold ' + (px || 30) + 'px ui-monospace,Menlo,Consolas,monospace';
+  ctx.fillStyle = ctx.shadowColor = color;
+  ctx.shadowBlur = 14;
+  ctx.fillText(ch, o.x, o.y);
+  ctx.shadowBlur = 0;
 }
 
 let last = performance.now();
@@ -639,32 +277,49 @@ function frame(now) {
   const dt = Math.min(.04, (now - last) / 1000);
   last = now;
   if (state === 'play') update(dt);
-  music();
   if (state !== 'pause') {
     A += .9 * dt; B += .5 * dt;
-    if (you) {
+    if (sparks) {
       for (const p of sparks) { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; }
       sparks = sparks.filter(p => p.life > 0);
-      for (const t of texts) { if (t.life < .8) t.y -= 35 * dt; t.life -= dt; }
-      texts = texts.filter(t => t.life > 0);
-      for (const g of rings) g.r += 340 * dt;
-      rings = rings.filter(g => g.r < g.max);
-      shake = Math.max(0, shake - 36 * dt); flash -= dt; glitch -= dt; warp -= dt;
     }
   }
-  draw(now);
+  ctx.fillStyle = '#030805';
+  ctx.fillRect(0, 0, w, h);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
   if (you) {
-    $('hud').textContent = 'LEVEL ' + level + '   SCORE ' + score + '   LIVES ' + lives +
-      (combo > 1 ? '   x' + Math.min(combo, 8) : '') + (weapon ? '\n' + weapon + ' ' + Math.ceil(weaponT) + 's' : '') +
-      (boost > 0 ? '\nOVERCLOCK ' + Math.ceil(boost) + 's' : '') + (tilt ? '\nTILT ON' : '') + (state === 'pause' ? '\nPAUSED' : '');
-  }
-  if (state === 'menu') {                        // preview shows the gear from your best level
-    pv.clearRect(0, 0, 180, 150);
-    donut(pv, 90, 85, 45, Math.min(bestLevel, 6));
+    ctx.save();
+    if (shake && state === 'play') ctx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake);
+    glyph('1', food, '#7dffa8');
+    if (gold) glyph('8', gold, '#ffd84d', 38);
+    for (const b of bugs) glyph('0', b, '#ff5d5d');
+    if (boss) {
+      glyph('0', boss, '#ff5d5d', 130);
+      ctx.fillStyle = '#ff5d5d';
+      ctx.fillRect(boss.x - 45, boss.y - 80, 90 * boss.hp / boss.max, 6);
+    }
+    // little donuts
+    for (const p of shots) {
+      ctx.strokeStyle = '#ffb86b'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.arc(p.x, p.y, 7, 0, 6.283); ctx.stroke();
+    }
+    for (const p of sparks) glyph(p.ch, p, p.color, 13);
+    if (safe <= 0 || Math.floor(now / 100) % 2) {
+      ctx.save();
+      ctx.translate(you.x, you.y); ctx.rotate(lean * .7);
+      donut(0, 0, size());
+      ctx.restore();
+    }
+    ctx.restore();
+    $('score').textContent = 'Score ' + score;
+    $('lives').textContent = 'Lives ' + lives + (combo > 1 ? '  Combo x' + Math.min(combo, 8) : '') + (triple > 0 ? '  Triple' : '');
+    $('mode').textContent = state === 'pause' ? 'Paused' : (tilt ? 'Tilt on' : 'Keys/mouse');
+  } else {
+    donut(w / 2, h * .18, Math.min(w, h) * .14);
   }
   requestAnimationFrame(frame);
 }
-labels();
 resize();
 requestAnimationFrame(frame);
 </script>
