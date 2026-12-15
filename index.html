@@ -282,11 +282,12 @@ function hurt(t, dmg) {
     say(t.x, t.y - 26, 'BLOCK', '#4fd8ff', 8); beep(900, .05); return;
   }
   t.hp -= dmg; t.hit = .12;
-  say(t.x + rand(-14, 14), t.y - 22, dmg >= 99 ? 'KO' : '' + dmg, dmg > 2 ? '#ffd84d' : '#fff', 7 + dmg * 2);
+  if (dmg < 99) say(t.x + rand(-14, 14), t.y - 22, '' + dmg, dmg > 2 ? '#ffd84d' : '#fff', 7 + dmg * 2);   // one-shots stay quiet
   burst(t.x, t.y, t === boss ? '#ff5d5d' : KINDS[t.kind].color, 2 + dmg * 2);
   beep(t === boss ? 100 + dmg * 40 : 240, .05);
   if (t.hp > 0) return;
   if (t === boss) {
+    say(t.x, t.y, 'KO', '#ffd84d', 30, 1.5);       // KO only for bosses
     score += 100 * level; shake = 24; flash = .6; glitch = .4;
     burst(t.x, t.y, '#ffd84d', 160, 600);
     for (const [c, m] of [['#ffd84d', 200], ['#ff2bd6', 340], ['#2be4ff', 480]]) ring(t.x, t.y, c, m);
