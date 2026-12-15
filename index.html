@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Binary Donut</title>
-<meta name="claude:search" content="A retro 8-bit arcade shooter starring a customisable 3D donut made of binary digits. Fight waves of red zero enemies across levels with bosses, grab timed weapons, and watch the donut gain tougher gear. Play with WASD or arrows and the mouse.">
+<meta name="claude:search" content="A retro 8-bit arcade shooter starring a customisable 3D donut made of binary digits. Fight waves of red zero enemies across levels with bosses, grab timed weapons, and pick your donut's colour. Play with WASD or arrows and the mouse.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap">
 <style>
 html,body{margin:0;height:100%;background:#030805;overflow:hidden;color:#cfffe0;font-family:'Press Start 2P',ui-monospace,monospace}
@@ -26,12 +26,12 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;background:rep
 <div id="hud"></div>
 <div id="menu"><div class="box">
   <h1 id="title">BINARY DONUT</h1>
-  <p id="msg">Clear the waves, beat the boss, level up. Your donut gets tougher gear each level.</p>
+  <p id="msg">Clear the waves, beat the boss, level up.</p>
   <canvas id="pv" width="180" height="150" aria-label="Your donut"></canvas>
-  <div class="row"><button id="bColor"></button><button id="bHat"></button><button id="bDigits"></button></div>
+  <div class="row"><button id="bColor"></button><button id="bDigits"></button></div>
   <button id="go">PLAY</button>
-  <p>Move: WASD / arrows. Shoot: hold click, or Space for auto-aim. Lean: Q / E to curve shots. Dash: Shift. Pause: P. Sound: M. Music: N. Tilt works if your laptop has a sensor.</p>
-  <p>Get close: point-blank shots do 4x damage. Beating a boss gives a life, and it drops a 1UP for a second one (max 6).</p>
+  <p>Two hands: WASD moves, ARROW KEYS aim, and you fire constantly (auto-aims at the nearest enemy when no arrow is held, or follows a held mouse). Lean: , and . to curve shots. Dash: Shift. Pause: P. Sound: M. Music: N. Tilt works if your laptop has a sensor.</p>
+  <p>Get close: point-blank shots do 4x damage. Dash through zeros to wipe them out (a boss takes 1/5 of its health). Beating a boss gives a life, and it drops a 1UP for a second one (max 6). Power-ups stack: OVERCLOCK doubles fire rate and makes dashes almost instant, SHIELD makes you invincible, ORBIT one-shots enemies and wipes bullets, NOVA pulses 5 times.</p>
 </div></div>
 <script>
 const $ = id => document.getElementById(id);
@@ -51,9 +51,8 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 // ---------- customisation ----------
 const COLORS = [['MATRIX', 140], ['ICE', 195], ['BUBBLEGUM', 320], ['GOLD', 46], ['LAVA', 14], ['VOID', 265]];
-const HATS = ['NONE', 'SHADES', 'CROWN', 'HEADBAND', 'CAP'];
 const DIGITS = ['01', '1 ONLY', '0 ONLY'];
-const look = { color: 0, hat: 1, digits: 0 };
+const look = { color: 0, digits: 0 };
 let best = 0, bestLevel = 1;
 try {
   Object.assign(look, JSON.parse(localStorage.getItem('donutLook') || '{}'));
@@ -62,7 +61,6 @@ try {
 } catch (e) {}
 function labels() {
   $('bColor').textContent = 'COLOR: ' + COLORS[look.color % COLORS.length][0];
-  $('bHat').textContent = 'HAT: ' + HATS[look.hat % HATS.length];
   $('bDigits').textContent = 'DIGITS: ' + DIGITS[look.digits % DIGITS.length];
 }
 function cycle(key, n) {
@@ -71,7 +69,6 @@ function cycle(key, n) {
   try { localStorage.setItem('donutLook', JSON.stringify(look)); } catch (e) {}
 }
 $('bColor').onclick = () => cycle('color', COLORS.length);
-$('bHat').onclick = () => cycle('hat', HATS.length);
 $('bDigits').onclick = () => cycle('digits', DIGITS.length);
 
 // ---------- input ----------
@@ -97,8 +94,8 @@ addEventListener('deviceorientation', e => {
   tilt = [e.gamma - zero[0], e.beta - zero[1]];
 });
 function steer() {
-  let x = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0);
-  let y = (keys.ArrowDown || keys.KeyS ? 1 : 0) - (keys.ArrowUp || keys.KeyW ? 1 : 0);
+  let x = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+  let y = (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0);
   if (tilt) { x += clamp(tilt[0] / 18); y += clamp(tilt[1] / 18); }
   return [clamp(x), clamp(y)];
 }
@@ -178,14 +175,6 @@ function donut(g, x0, y0, radius, tier) {
     }
   }
   g.textAlign = 'center'; g.textBaseline = 'middle';
-  if (tier >= 6) {                       // burning aura
-    g.font = 'bold ' + radius * .28 + 'px monospace';
-    for (let i = 0; i < 26; i++) {
-      const a = i / 26 * 6.283 + A, r = radius * (1.15 + Math.random() * .4);
-      g.fillStyle = 'hsl(' + rand(10, 50) + ' 100% 55%)';
-      g.fillText(i % 2 ? '1' : '0', x0 + Math.cos(a) * r, y0 + Math.sin(a) * r - radius * .15);
-    }
-  }
   g.font = 'bold ' + cell * 1.35 + 'px monospace';
   for (let k = 0; k < N * N; k++) {
     if (!zbuf[k]) continue;
@@ -193,58 +182,7 @@ function donut(g, x0, y0, radius, tier) {
     const d = look.digits % 3 === 1 ? 1 : look.digits % 3 === 2 ? 0 : bit[k];
     g.fillText(d ? '1' : '0', x0 - radius + (k % N + .5) * cell, y0 - radius + (Math.floor(k / N) + .5) * cell);
   }
-  gear(g, x0, y0, radius, tier, hue);
 }
-function poly(g, color, pts) {
-  g.fillStyle = color; g.beginPath();
-  pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
-  g.closePath(); g.fill();
-}
-// Tougher gear is earned by level; the hat is the player's choice.
-function gear(g, x, y, r, tier, hue) {
-  if (tier >= 3) {                       // spinning spikes
-    for (let i = 0; i < 10; i++) {
-      const a = i / 10 * 6.283 + B * .8, at = (d, o) => [x + Math.cos(a + o) * r * d, y + Math.sin(a + o) * r * d];
-      poly(g, '#dfe8ef', [at(1, -.1), at(1.38, 0), at(1, .1)]);
-    }
-  }
-  if (tier >= 4) {                       // armour plates
-    g.strokeStyle = '#8fa3b5'; g.lineWidth = r * .14;
-    for (let i = 0; i < 4; i++) {
-      g.beginPath(); g.arc(x, y, r * .99, i * 1.571 - B, i * 1.571 - B + .9); g.stroke();
-    }
-  }
-  if (tier >= 5) for (const s of [-1, 1]) {   // horns
-    poly(g, '#ff4d4d', [[x + s * r * .35, y - r * .8], [x + s * r * .95, y - r * 1.45], [x + s * r * .8, y - r * .55]]);
-  }
-  if (tier >= 2) {                       // angry brows
-    g.strokeStyle = '#fff'; g.lineWidth = r * .1;
-    for (const s of [-1, 1]) {
-      g.beginPath(); g.moveTo(x + s * r * .55, y - r * .62); g.lineTo(x + s * r * .12, y - r * .4); g.stroke();
-    }
-  }
-  const hat = HATS[look.hat % HATS.length];
-  if (hat === 'SHADES') {
-    g.fillStyle = '#000'; g.strokeStyle = '#fff'; g.lineWidth = 2;
-    for (const s of [-1, 1]) {
-      g.fillRect(x + s * r * .34 - r * .24, y - r * .36, r * .48, r * .26);
-      g.strokeRect(x + s * r * .34 - r * .24, y - r * .36, r * .48, r * .26);
-    }
-    g.fillRect(x - r * .12, y - r * .3, r * .24, r * .07);
-  } else if (hat === 'CROWN') {
-    poly(g, '#ffd84d', [[x - r * .55, y - r * .7], [x - r * .65, y - r * 1.35], [x - r * .28, y - r * 1.02], [x, y - r * 1.45],
-      [x + r * .28, y - r * 1.02], [x + r * .65, y - r * 1.35], [x + r * .55, y - r * .7]]);
-  } else if (hat === 'HEADBAND') {
-    g.fillStyle = '#ff3b3b';
-    g.fillRect(x - r * .85, y - r * .7, r * 1.7, r * .2);
-    poly(g, '#ff3b3b', [[x - r * .8, y - r * .6], [x - r * 1.45, y - r * .35 + Math.sin(A * 6) * 4], [x - r * 1.3, y - r * .7]]);
-  } else if (hat === 'CAP') {
-    g.fillStyle = 'hsl(' + ((hue + 180) % 360) + ' 80% 55%)';
-    g.beginPath(); g.arc(x, y - r * .72, r * .5, Math.PI, 0); g.fill();
-    g.fillRect(x, y - r * .78, r * .9, r * .12);
-  }
-}
-
 // ---------- levels, enemies, weapons ----------
 const LEVELS = [['BOOT SECTOR', 140], ['THE CACHE', 195], ['FIREWALL', 14], ['MEMORY LEAK', 285], ['STACK OVERFLOW', 320], ['KERNEL PANIC', 0]];
 const KINDS = {
@@ -254,8 +192,8 @@ const KINDS = {
   split:  { hp: 4, speed: 50,  color: '#ff4fa8', from: 4, tip: 'PAIR: splits in two' },
   shield: { hp: 9, speed: 40,  color: '#4fd8ff', from: 5, tip: 'SHIELD: get close to crack it' }
 };
-const WEAPONS = { SPREAD: '#ffd84d', LASER: '#2be4ff', HOMING: '#ff2bd6', ORBIT: '#7dffa8', NOVA: '#ffffff', OVERCLOCK: '#b6ff2b', '1UP': '#ff6b8a' };
-let you, food, bugs, shots, foes, sparks, texts, rings, drops, boss, score, lives, level, kills, waves, waveT, pending, combo, comboT, cool, lean, dashCool, boost, safe, shake, flash, glitch, warp, weapon, weaponT, dropT, laser;
+const WEAPONS = { SPREAD: '#ffd84d', LASER: '#2be4ff', HOMING: '#ff2bd6', ORBIT: '#7dffa8', NOVA: '#ffffff', OVERCLOCK: '#b6ff2b', '1UP': '#ff6b8a', SHIELD: '#4fa3ff' };
+let you, food, bugs, shots, foes, sparks, texts, rings, drops, boss, score, lives, level, kills, waves, waveT, pending, combo, comboT, cool, lean, dashCool, dashT, dashId, boost, safe, shake, flash, glitch, warp, pw, nova, laserCool, dropT, laser;
 
 const size = () => Math.max(30, Math.min(w, h) * .065);
 const tier = () => Math.min(level, 6);
@@ -307,8 +245,8 @@ function spawnBoss() {
 }
 function start() {
   you = { x: w / 2, y: h / 2, vx: 0, vy: 0 };
-  score = 0; lives = 4; safe = 2; kills = 0; zero = null; combo = 0; comboT = 0; cool = 0; lean = 0; dashCool = 0; boost = 0;
-  shots = []; sparks = []; texts = []; rings = []; drops = []; shake = 0; glitch = 0; weapon = null; weaponT = 0; dropT = 6; laser = null; step = 0;
+  score = 0; lives = 4; safe = 2; kills = 0; zero = null; combo = 0; comboT = 0; cool = 0; lean = 0; dashCool = 0; dashT = 0; dashId = 0; boost = 0;
+  shots = []; sparks = []; texts = []; rings = []; drops = []; shake = 0; glitch = 0; pw = {}; nova = null; laserCool = 0; dropT = 3; laser = null; step = 0;
   food = spot();
   startLevel(1);
   state = 'play';
@@ -376,26 +314,32 @@ function grab(name) {
   ring(you.x, you.y, WEAPONS[name], 220);
   say(you.x, you.y - 55, name + '!', WEAPONS[name], 14, 1.2);
   if (name === '1UP') return;
-  if (name === 'NOVA') {                         // instant screen clear
-    flash = .7; shake = 20; glitch = .3; foes = [];
-    ring(you.x, you.y, '#fff', Math.max(w, h));
-    for (const t of targets()) hurt(t, t === boss ? 20 : 9);
-  } else if (name === 'OVERCLOCK') {             // stacks with whatever weapon you hold
-    boost = 10; dashCool = 0;
-  } else { weapon = name; weaponT = 10; }
+  if (name === 'NOVA') nova = { t: 0, left: 5 };   // 5 pulses, 2s apart, first one now
+  else if (name === 'OVERCLOCK') { pw.OVERCLOCK = 10; dashCool = 0; }
+  else pw[name] = name === 'SHIELD' ? 8 : 10;       // every timed power-up stacks
+}
+function novaPulse() {
+  flash = .6; shake = 18; glitch = .3; foes = [];
+  ring(you.x, you.y, '#fff', Math.max(w, h)); ring(you.x, you.y, '#2be4ff', Math.max(w, h) * .6);
+  beep(120, .5, 'sawtooth', 4);
+  for (const t of targets().slice()) hurt(t, t === boss ? Math.ceil(boss.max / 3) : 99);
 }
 function shoot(a, extra) {
   shots.push(Object.assign({ x: you.x, y: you.y, vx: Math.cos(a) * 640, vy: Math.sin(a) * 640, trail: [], age: 0 }, extra));
 }
 function fire() {
-  const t = pointer || nearest(you);
-  if (!t) return;
-  const a = Math.atan2(t.y - you.y, t.x - you.x);
-  if (weapon === 'LASER') { laser = a; return; }
-  if (weapon === 'SPREAD') for (const o of [-.4, -.2, 0, .2, .4]) shoot(a + o);
-  else if (weapon === 'HOMING') for (const o of [-.6, .6]) shoot(a + o, { homing: true });
+  const ax = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0), ay = (keys.ArrowDown ? 1 : 0) - (keys.ArrowUp ? 1 : 0);
+  const t = pointer || nearest(you);                 // arrows beat mouse, mouse beats auto-aim
+  if (!ax && !ay && !t) return;
+  const a = ax || ay ? Math.atan2(ay, ax) : Math.atan2(t.y - you.y, t.x - you.x);
+  if (pw.LASER) laser = a;
+  if (cool > 0) return;
+  if (pw.LASER && !pw.SPREAD && !pw.HOMING) return;  // beam replaces the basic shot
+  const extra = pw.HOMING ? { homing: true } : null;
+  if (pw.SPREAD) for (const o of [-.4, -.2, 0, .2, .4]) shoot(a + o, extra);
+  else if (pw.HOMING) for (const o of [-.6, .6]) shoot(a + o, extra);
   else shoot(a);
-  cool = .2;
+  cool = pw.OVERCLOCK ? .1 : .2;                     // overclock doubles fire rate
   burst(you.x + Math.cos(a) * size(), you.y + Math.sin(a) * size(), '#ffb86b', 3, 160);
   beep(520, .08, 'square', .5);
 }
@@ -404,8 +348,8 @@ function dash() {
   const [sx, sy] = steer();
   if (!sx && !sy) return;
   you.vx += sx * 900; you.vy += sy * 900;
-  dashCool = boost > 0 ? .08 : 1; safe = Math.max(safe, .35);
-  burst(you.x, you.y, '#7dffa8', 20); ring(you.x, you.y, '#2be4ff', 90);
+  dashCool = pw.OVERCLOCK ? .08 : 1; safe = Math.max(safe, .4); dashT = .3; dashId++;
+  ring(you.x, you.y, '#2be4ff', 90);
   beep(200, .18, 'sawtooth', 4);
 }
 function loseLife() {
@@ -428,37 +372,47 @@ function update(dt) {
   you.vx = (you.vx + sx * 1600 * dt) * drag; you.vy = (you.vy + sy * 1600 * dt) * drag;
   you.x = Math.max(r, Math.min(w - r, you.x + you.vx * dt));
   you.y = Math.max(r, Math.min(h - r, you.y + you.vy * dt));
-  cool -= dt; dashCool -= dt; safe -= dt; comboT -= dt; if (comboT <= 0) combo = 0;
-  if (weapon && (weaponT -= dt) <= 0) weapon = null;
-  boost -= dt;
-  if (boost > 0 && Math.hypot(you.vx, you.vy) > 200) burst(you.x, you.y, WEAPONS.OVERCLOCK, 1, 90);
-  const turn = (keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0);
+  cool -= dt; dashCool -= dt; dashT -= dt; safe -= dt; comboT -= dt; if (comboT <= 0) combo = 0;
+  for (const k in pw) if ((pw[k] -= dt) <= 0) delete pw[k];
+  laserCool -= dt;
+  if (nova && (nova.t -= dt) <= 0) { novaPulse(); nova.t = 2; if (--nova.left <= 0) nova = null; }
+  const turn = (keys.Period ? 1 : 0) - (keys.Comma ? 1 : 0);
   lean = turn ? clamp(lean + turn * 3 * dt) : lean * Math.exp(-5 * dt);
   laser = null;
-  if ((pointer || keys.Space) && (cool <= 0 || weapon === 'LASER')) fire();
+  fire();                                          // fire is constant
 
-  if (laser !== null && cool <= 0) {             // beam damages in pulses
+  if (laser !== null) {
     const c = Math.cos(laser), s = Math.sin(laser);
-    for (const t of targets()) {
-      const along = (t.x - you.x) * c + (t.y - you.y) * s, off = Math.abs((t.y - you.y) * c - (t.x - you.x) * s);
-      if (along > 0 && off < (t === boss ? 55 : 24)) hurt(t, damage(t));
+    const inBeam = (o, wd) => (o.x - you.x) * c + (o.y - you.y) * s > 0 && Math.abs((o.y - you.y) * c - (o.x - you.x) * s) < wd;
+    foes = foes.filter(f => !inBeam(f, 16));         // beam deletes every enemy bullet, bosses' too
+    for (const t of targets().slice()) if (t !== boss && inBeam(t, 24)) hurt(t, 99);
+    if (laserCool <= 0) {
+      if (boss && inBeam(boss, 55)) hurt(boss, damage(boss) * 4);
+      laserCool = pw.OVERCLOCK ? .08 : .16; shake = Math.max(shake, 3); beep(880, .07, 'sawtooth', .6);
     }
-    cool = .16; shake = Math.max(shake, 3); beep(880, .07, 'sawtooth', .6);
   }
-  if (weapon === 'ORBIT') for (let i = 0; i < 4; i++) {
-    const a = A * 4 + i * 1.571, o = { x: you.x + Math.cos(a) * r * 2, y: you.y + Math.sin(a) * r * 2 };
-    for (const t of targets()) if (dist(o, t) < (t === boss ? 62 : 24) && t.hit <= 0) hurt(t, 3);
-    foes = foes.filter(f => dist(o, f) > 18);
+  if (pw.ORBIT) for (let i = 0; i < 4; i++) {      // one-shots non-bosses and wipes bullets
+    const a = A * 4 + i * 1.571, o = { x: you.x + Math.cos(a) * r * 2.2, y: you.y + Math.sin(a) * r * 2.2 };
+    for (const t of targets().slice()) if (dist(o, t) < (t === boss ? 62 : 28) && (t !== boss || t.hit <= 0)) hurt(t, t === boss ? 3 : 99);
+    foes = foes.filter(f => dist(o, f) > 26);
   }
+  if (pw.SHIELD) foes = foes.filter(f => dist(f, you) > r * 1.5);
 
+  if (dashT > 0) for (const t of targets().slice()) {   // dashing through enemies hurts them
+    if (dist(t, you) < r + (t === boss ? 60 : 22) && (t !== boss || t.dashId !== dashId)) {
+      if (t === boss) t.dashId = dashId;
+      ring(t.x, t.y, '#2be4ff', 80);
+      hurt(t, t === boss ? Math.ceil(boss.max / 5) : 99);
+    }
+  }
   if (Math.hypot(food.x - you.x, food.y - you.y) < r + 10) {
     score += 5; ring(food.x, food.y, '#7dffa8', 60); say(food.x, food.y, '+5', '#7dffa8', 12); food = spot(); beep(660, .12, 'triangle', 2);
   }
   dropT -= dt;
   if (dropT <= 0) {
     const names = Object.keys(WEAPONS).filter(n => n !== '1UP'), p = spot();   // 1UP only drops from bosses
-    drops.push({ x: p.x, y: p.y, name: names[Math.floor(Math.random() * names.length)], t: 8 });
-    dropT = 11;
+    drops.push({ x: p.x, y: p.y, name: names[Math.floor(Math.random() * names.length)], t: 10 });
+    dropT = 6;
   }
   for (const d of drops) {
     d.t -= dt;
@@ -531,7 +485,7 @@ function update(dt) {
 
   for (const f of foes) { f.x += f.vx * dt; f.y += f.vy * dt; }
   foes = foes.filter(f => f.x > -20 && f.x < w + 20 && f.y > -20 && f.y < h + 20);
-  if (safe <= 0 && (bugs.some(b => dist(b, you) < r * .85 + 10) || foes.some(f => dist(f, you) < r * .8) ||
+  if (safe <= 0 && !pw.SHIELD && (bugs.some(b => dist(b, you) < r * .85 + 10) || foes.some(f => dist(f, you) < r * .8) ||
       (boss && dist(boss, you) < r * .85 + 42))) loseLife();
 }
 
@@ -542,23 +496,12 @@ function glyph(str, x, y, color, px) {
   ctx.fillText(str, x, y);
 }
 function backdrop(now) {
-  const hue = LEVELS[((level || 1) - 1) % LEVELS.length][1];
-  ctx.fillStyle = 'hsl(' + hue + ' 60% 3%)';
+  ctx.fillStyle = '#030805';
   ctx.fillRect(0, 0, w, h);
-  // scrolling synth grid
-  ctx.strokeStyle = 'hsl(' + hue + ' 90% 45% / .22)'; ctx.lineWidth = 1;
-  const top = h * .55, off = (now * .0006) % 1;
-  ctx.beginPath();
-  for (let i = 0; i < 12; i++) { const y = top + Math.pow((i + off) / 12, 2) * (h - top); ctx.moveTo(0, y); ctx.lineTo(w, y); }
-  for (let i = -12; i <= 12; i++) { ctx.moveTo(w / 2 + i * w / 40, top); ctx.lineTo(w / 2 + i * w / 7, h); }
-  ctx.stroke();
-  // binary starfield that stretches into a warp between levels
-  const stretch = Math.max(0, warp || 0);
-  for (let i = 0; i < 80; i++) {
-    const y = (i * 89 + now * (.015 + i % 3 * .02) * (1 + stretch * 6)) % h;
-    for (let n = 0; n <= stretch * 3; n++) {
-      glyph(i % 2 ? '1' : '0', (i * 137.5) % w, y - n * 14, 'hsl(' + (hue + (i % 7 ? 0 : 160)) + ' 70% ' + (22 - n * 4) + '%)', 8 + i % 3 * 4);
-    }
+  const stretch = Math.max(0, warp || 0);       // sparse, dim digits so they never read as game objects
+  for (let i = 0; i < 30; i++) {
+    const y = (i * 89 + now * (.012 + i % 3 * .012) * (1 + stretch * 6)) % h;
+    for (let n = 0; n <= stretch * 3; n++) glyph(i % 2 ? '1' : '0', (i * 137.5) % w, y - n * 14, '#0d2a19', 9 + i % 3 * 3);
   }
 }
 function drawBug(b, now) {
@@ -610,9 +553,9 @@ function draw(now) {
     ctx.fillStyle = c; p.trail.forEach(([x, y], n) => ctx.fillRect(x - n / 2, y - n / 2, n, n));
     ctx.strokeStyle = c; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(p.x, p.y, 7, 0, 6.283); ctx.stroke();
   }
-  if (weapon === 'ORBIT') for (let i = 0; i < 4; i++) {
+  if (pw.ORBIT) for (let i = 0; i < 4; i++) {
     const a = A * 4 + i * 1.571;
-    glyph('1', you.x + Math.cos(a) * r * 2, you.y + Math.sin(a) * r * 2, '#7dffa8', 30);
+    glyph('1', you.x + Math.cos(a) * r * 2.2, you.y + Math.sin(a) * r * 2.2, '#7dffa8', 30);
   }
   for (const p of sparks) glyph(p.ch, p.x, p.y, p.color, 13);
   for (const g of rings) {
@@ -624,6 +567,10 @@ function draw(now) {
     ctx.save(); ctx.translate(you.x, you.y); ctx.rotate(lean * .7);
     donut(ctx, 0, 0, r, tier());
     ctx.restore();
+  }
+  if (pw.SHIELD && (pw.SHIELD > 2 || Math.floor(now / 90) % 2)) {   // bubble blinks when about to run out
+    ctx.strokeStyle = '#4fa3ff'; ctx.lineWidth = 4; ctx.fillStyle = 'rgba(79,163,255,.12)';
+    ctx.beginPath(); ctx.arc(you.x, you.y, r * 1.5, 0, 6.283); ctx.fill(); ctx.stroke();
   }
   for (const t of texts) { ctx.font = t.px + 'px ' + FONT; ctx.fillStyle = t.color; ctx.fillText(t.str, t.x, t.y); }
   ctx.restore();
@@ -655,8 +602,7 @@ function frame(now) {
   draw(now);
   if (you) {
     $('hud').textContent = 'LEVEL ' + level + '   SCORE ' + score + '   LIVES ' + lives +
-      (combo > 1 ? '   x' + Math.min(combo, 8) : '') + (weapon ? '\n' + weapon + ' ' + Math.ceil(weaponT) + 's' : '') +
-      (boost > 0 ? '\nOVERCLOCK ' + Math.ceil(boost) + 's' : '') + (tilt ? '\nTILT ON' : '') + (state === 'pause' ? '\nPAUSED' : '');
+      (combo > 1 ? '   x' + Math.min(combo, 8) : '') + Object.keys(pw).map(k => '\n' + k + ' ' + Math.ceil(pw[k]) + 's').join('') + (nova ? '\nNOVA x' + nova.left : '') + (tilt ? '\nTILT ON' : '') + (state === 'pause' ? '\nPAUSED' : '');
   }
   if (state === 'menu') {                        // preview shows the gear from your best level
     pv.clearRect(0, 0, 180, 150);
