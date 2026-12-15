@@ -198,7 +198,7 @@ let you, food, bugs, shots, foes, sparks, texts, rings, drops, boss, score, live
 const size = () => Math.max(30, Math.min(w, h) * .065);
 const tier = () => Math.min(level, 6);
 const spot = () => ({ x: rand(60, w - 60), y: rand(90, h - 60) });
-function say(x, y, str, color, px, life) { texts.push({ x, y, str, color, px, life: life || .8 }); }
+function say(x, y, str, color, px, life) { texts.push({ x, y, str, color, px: Math.min(px, 30), life: life || .8 }); }
 function ring(x, y, color, max) { rings.push({ x, y, color, max, r: 6 }); }
 function burst(x, y, color, n, speed) {
   for (let i = 0; i < n && sparks.length < 450; i++) {
@@ -282,7 +282,7 @@ function hurt(t, dmg) {
     say(t.x, t.y - 26, 'BLOCK', '#4fd8ff', 8); beep(900, .05); return;
   }
   t.hp -= dmg; t.hit = .12;
-  say(t.x + rand(-14, 14), t.y - 22, '' + dmg, dmg > 2 ? '#ffd84d' : '#fff', 7 + dmg * 2);
+  say(t.x + rand(-14, 14), t.y - 22, dmg >= 99 ? 'KO' : '' + dmg, dmg > 2 ? '#ffd84d' : '#fff', 7 + dmg * 2);
   burst(t.x, t.y, t === boss ? '#ff5d5d' : KINDS[t.kind].color, 2 + dmg * 2);
   beep(t === boss ? 100 + dmg * 40 : 240, .05);
   if (t.hp > 0) return;
@@ -572,7 +572,8 @@ function draw(now) {
     ctx.strokeStyle = '#4fa3ff'; ctx.lineWidth = 4; ctx.fillStyle = 'rgba(79,163,255,.12)';
     ctx.beginPath(); ctx.arc(you.x, you.y, r * 1.5, 0, 6.283); ctx.fill(); ctx.stroke();
   }
-  for (const t of texts) { ctx.font = t.px + 'px ' + FONT; ctx.fillStyle = t.color; ctx.fillText(t.str, t.x, t.y); }
+  const ui = Math.max(.8, Math.min(1.5, Math.min(w, h) / 720));   // text scales with the window, never huge
+  for (const t of texts) { ctx.font = t.px * ui + 'px ' + FONT; ctx.fillStyle = t.color; ctx.fillText(t.str, t.x, t.y); }
   ctx.restore();
   if (glitch > 0) for (let i = 0; i < 6; i++) {  // torn scanlines on big hits
     const y = rand(0, h - 30), tall = rand(4, 30);
