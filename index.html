@@ -30,7 +30,7 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;background:rep
   <canvas id="pv" width="180" height="150" aria-label="Your donut"></canvas>
   <div class="row"><button id="bColor"></button><button id="bDigits"></button></div>
   <button id="go">PLAY</button>
-  <p>Two hands: WASD moves, ARROW KEYS aim, and you fire constantly (auto-aims at the nearest enemy when no arrow is held, or follows a held mouse). Lean: , and . to curve shots. Dash: Shift. Pause: P. Sound: M. Music: N. Tilt works if your laptop has a sensor.</p>
+  <p>Two hands: WASD moves, ARROW KEYS aim and fire (hold one down to keep shooting; a held mouse works too). Lean: , and . to curve shots. Dash: Shift. Pause: P. Sound: M. Music: N. Tilt works if your laptop has a sensor.</p>
   <p>Get close: point-blank shots do 4x damage. Dash through zeros to wipe them out (a boss takes 1/5 of its health). Beating a boss gives a life, and it drops a 1UP for a second one (max 6). Power-ups stack: OVERCLOCK doubles fire rate and makes dashes almost instant, SHIELD makes you invincible, ORBIT one-shots enemies and wipes bullets, NOVA pulses 5 times.</p>
 </div></div>
 <script>
@@ -329,9 +329,8 @@ function shoot(a, extra) {
 }
 function fire() {
   const ax = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0), ay = (keys.ArrowDown ? 1 : 0) - (keys.ArrowUp ? 1 : 0);
-  const t = pointer || nearest(you);                 // arrows beat mouse, mouse beats auto-aim
-  if (!ax && !ay && !t) return;
-  const a = ax || ay ? Math.atan2(ay, ax) : Math.atan2(t.y - you.y, t.x - you.x);
+  if (!ax && !ay && !pointer) return;                // no auto-aim: you fire only where you point
+  const a = ax || ay ? Math.atan2(ay, ax) : Math.atan2(pointer.y - you.y, pointer.x - you.x);
   if (pw.LASER) laser = a;
   if (cool > 0) return;
   if (pw.LASER && !pw.SPREAD && !pw.HOMING) return;  // beam replaces the basic shot
@@ -379,7 +378,7 @@ function update(dt) {
   const turn = (keys.Period ? 1 : 0) - (keys.Comma ? 1 : 0);
   lean = turn ? clamp(lean + turn * 3 * dt) : lean * Math.exp(-5 * dt);
   laser = null;
-  fire();                                          // fire is constant
+  fire();                                          // fires while an arrow or the mouse is held
 
   if (laser !== null) {
     const c = Math.cos(laser), s = Math.sin(laser);

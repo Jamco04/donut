@@ -9,7 +9,7 @@ Click **Code > Download ZIP**, unzip it, and open `index.html` in your browser.
 ## Controls
 
 - **WASD** move
-- **Arrow keys** aim. You fire constantly; with no arrow held it auto-aims at the nearest enemy
+- **Arrow keys** aim and fire (hold one to keep shooting; no auto-aim)
 - **, and .** curve your shots
 - **Shift** dash. Dashing through zeros one-shots them; bosses take 1/5 of their health
 - **P** pause, **M** sound, **N** music
